@@ -29,7 +29,7 @@ CMT's sprite import automatically adjust the sprites for use as textures if they
 
 Additionally, all unprefixed filenames get automatically prefixed based on where they are (i.e. "ConceptArt" becomes ``CA_*``, "Renders" become ``FB_``, etc.).
 
-[DataLib-only] all unprefixed filenames get automatically prefixed with mod key (e.g. ``Foxy`` -> ``sMODKEY_Foxy``)
+[DataLib-only] all unprefixed filenames get automatically prefixed with mod key (e.g. ``Foxy`` -> ``voc_MODKEY_Foxy``)
 
 # CMT's Audio Import
 CMT automatically imports sprites from the ``/assets/Audio/`` folder, if one is preset.
