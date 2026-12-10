@@ -27,9 +27,9 @@ By default CMT's Sprite folder is laid out in accordance to the game's texture g
 
 CMT's sprite import automatically adjust the sprites for use as textures if they have ``MazeTex``, ``MazeDecor`` or ``TitleTex`` in their filenames, preventing visual bugs.
 
-Additionally, all unprefixed filenames get automatically prefixed based on where they are (i.e. "ConceptArt" becomes ``CA_*``, "Renders" become ``FB_``, etc.).
+Additionally, all unprefixed filenames get automatically prefixed based on where they are (i.e. "ConceptArt" becomes ``CA_*``, "Renders" become ``FB_*``, etc.).
 
-[DataLib-only] all unprefixed filenames get automatically prefixed with mod key (e.g. ``Foxy`` -> ``voc_MODKEY_Foxy``)
+[DataLib-only] all unprefixed filenames get automatically prefixed with mod key (e.g. ``Foxy`` -> ``sMODKEY_Foxy``)
 
 # CMT's Audio Import
 CMT automatically imports sprites from the ``/assets/Audio/`` folder, if one is preset.
@@ -38,7 +38,7 @@ By default CMT's Sprite folder is laid out in accordance to the game's audio gro
 
 Additionally, all unprefixed filenames get automatically prefixed based on where they are (i.e. "SoundEffects" become ``sfx*``, all voicelines become ``voc_*``) + all filenames in the ``Voicelines_Deathcoin`` folder get appended with ``_Deathcoin`` if the filename doesn't already include it.
 
-[DataLib-only] all unprefixed filenames get automatically prefixed with mod key (e.g. ``Foxy`` -> ``sMODKEY_Foxy``)
+[DataLib-only] all unprefixed filenames get automatically prefixed with mod key (e.g. ``Foxy`` -> ``voc_MODKEY_Foxy``)
 
 ## CMT's Subtitle Injection
 **CMT has the ability to automatically inject subtitles for imported audio files**, given subtitle files are provided:
