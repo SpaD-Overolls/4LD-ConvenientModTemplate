@@ -9,7 +9,7 @@ At the moment, it's intended for use with Undertale Mod Tool, however in the fut
 
 CMT uses [UMP](https://github.com/nhaar/UMP/tree/main) for code, so you should read [UMP guide](https://github.com/nhaar/UMP/blob/main/guide/guide.md#the-files) first.
 
-CMT's UMP is set up to target ``code/`` as it's code folder.
+CMT's UMP uses ``code/`` as its code folder.
 
 # CMT's additions to UMP:
 - script prefixes:
