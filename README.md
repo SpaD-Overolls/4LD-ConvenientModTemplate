@@ -8,6 +8,9 @@ At the moment, it's intended for use with Undertale Mod Tool, however in the fut
 # How to use
 
 CMT uses [UMP](https://github.com/nhaar/UMP/tree/main) for code, so you should read [UMP guide](https://github.com/nhaar/UMP/blob/main/guide/guide.md#the-files) first.
+
+CMT's UMP is set up to target ``code/`` as it's code folder.
+
 # CMT's additions to UMP:
 - script prefixes:
   - prefix "o" automatically resolves into object scripts (e.g. ``oFreddy_Create_0.gml`` -> ``gml_Object_oFreddy_Create_0.gml``).
@@ -44,7 +47,7 @@ Additionally, all unprefixed filenames get automatically prefixed based on where
 - Subtitle files have to be ``.txt``.
 
 # CMT's DataLib integration
-As DataLib is still in development, DataLib integration will remain undocumented for now.
+As DataLib is still unreleased, DataLib integration will remain undocumented for now.
 
 # How to build
 1) Open ``data.win`` in Undertale Mod Tool.
