@@ -11,7 +11,7 @@ CMT uses [UMP](https://github.com/nhaar/UMP/tree/main) for code, so you should r
 
 CMT's UMP uses ``code/`` as its code folder.
 
-# CMT's additions to UMP:
+# Additions to UMP:
 - script prefixes:
   - prefix "o" automatically resolves into object scripts (e.g. ``oFreddy_Create_0.gml`` -> ``gml_Object_oFreddy_Create_0.gml``).
   - prefix "a" automatically resolves into object scripts and parents the object to ``oAnimatronicParent`` (e.g. ``aFreddy_Create_0.gml`` -> ``gml_Object_oFreddy_Create_0.gml`` + assigned as animatronic).
@@ -20,7 +20,7 @@ CMT's UMP uses ``code/`` as its code folder.
 - [DataLib-only] automatic DL data injection.
 - [DataLib-only] automatic DL mod key prefixing (e.g. ``aFreddy`` -> ``oMODKEYFreddy``).
 
-# CMT's Sprite Import
+# Sprite Import
 CMT automatically imports sprites from the ``/assets/Sprites/`` folder, if one is preset.
 
 By default CMT's Sprite folder is laid out in accordance to the game's texture groups, however CMT's import script does not support creation of new texture group files at the moment (and likely wont for a long time, as this a very niche feature).
@@ -31,7 +31,7 @@ Additionally, all unprefixed filenames get automatically prefixed based on where
 
 [DataLib-only] all unprefixed filenames get automatically prefixed with mod key (e.g. ``Foxy`` -> ``sMODKEY_Foxy``)
 
-# CMT's Audio Import
+# Audio Import
 CMT automatically imports sprites from the ``/assets/Audio/`` folder, if one is preset.
 
 By default CMT's Sprite folder is laid out in accordance to the game's audio groups, and has the ability to automatically edit the audiogroup files when you build for release.
@@ -40,13 +40,13 @@ Additionally, all unprefixed filenames get automatically prefixed based on where
 
 [DataLib-only] all unprefixed filenames get automatically prefixed with mod key (e.g. ``Foxy`` -> ``voc_MODKEY_Foxy``)
 
-## CMT's Subtitle Injection
+## Subtitle Injection
 **CMT has the ability to automatically inject subtitles for imported audio files**, given subtitle files are provided:
 - Subtitle files have to be structured the same way reskin subtitles are (e.g. ``[ ["*LAUGHTER*"], [0] ]``)
 - Subtitle files have to have the same name as their corresponding audio file.
 - Subtitle files have to be ``.txt``.
 
-# CMT's DataLib integration
+# DataLib integration
 As DataLib is still unreleased, DataLib integration will remain undocumented for now.
 
 # How to build
