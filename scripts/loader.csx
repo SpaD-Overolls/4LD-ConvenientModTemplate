@@ -31,10 +31,33 @@ class DataLibLoader : UMPLoader
 		string rest = fileName.Substring(prefix.Length);
 		string objPrefix = $"o{ModInfo.key}";
 		fileName = $"gml_Object_{objPrefix}{rest}";
+
+		string objName = null;
+
+		// THIS IS STUPID.
+		int collisionIndex = rest.IndexOf("_Collision_");
+		if (collisionIndex > 0)
+		{
+			objName = rest.Substring(0, collisionIndex);
+		}
+		else // everything that isn't "Collision" has two underscores 
+		{
+			int subEventIndex = rest.LastIndexOf('_');
+			if (subEventIndex > 0)
+			{
+				int eventIndex = rest.LastIndexOf('_', subEventIndex - 1);
+				if (eventIndex > 0)
+				{
+					objName = rest.Substring(0, eventIndex);
+				}
+			}
+		}
 		
-		int underscoreIndex = rest.IndexOf('_');
-		string objName = rest.Substring(0, underscoreIndex);
-		targetSet.Add($"{objPrefix}{objName}");
+		if (!string.IsNullOrEmpty(objName))
+		{
+			targetSet.Add($"{objPrefix}{objName}");
+		}
+		
 		return true;
     }
 	
@@ -56,6 +79,11 @@ class DataLibLoader : UMPLoader
 		else if (TryHandleObjectPrefix(ref fileName, "a", AnimatronicObjects)) {}
 		else if (TryHandleObjectPrefix(ref fileName, "vent", VentObjects)) {}
 		else if (TryHandleObjectPrefix(ref fileName, "mg", MinigameObjects)) {}
+		// unprefixed code = new object
+		else if (!fileName.StartsWith("gml"))
+		{
+			fileName = $"gml_Object_o{ModInfo.key}{fileName}";
+		}
 		
         entries.Add(fileName);
         return entries.ToArray();
@@ -100,5 +128,10 @@ class DataLibLoader : UMPLoader
 	public string voc(string arg)
 	{
 		return $"voc_{ModInfo.key}_{arg.Trim()}";
+	}
+	
+	public string prefix(string pref, string name)
+	{
+		return $"{pref.Trim()}_{ModInfo.key}_{name.Trim()}";
 	}
 }
