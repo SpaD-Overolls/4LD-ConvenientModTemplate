@@ -13,6 +13,7 @@ CMT's UMP uses ``code/`` as its code folder.
 
 # Additions to UMP:
 - script prefixes:
+  - unprefixed code is assumed to be new objects and is automatically prefixed with "o".
   - prefix "o" automatically resolves into object scripts (e.g. ``oFreddy_Create_0.gml`` -> ``gml_Object_oFreddy_Create_0.gml``).
   - prefix "a" automatically resolves into object scripts and parents the object to ``oAnimatronicParent`` (e.g. ``aFreddy_Create_0.gml`` -> ``gml_Object_oFreddy_Create_0.gml`` + assigned as animatronic).
   - prefix "vent" automatically resolves into object scripts and parents the object to ``oVentParent``.
@@ -42,7 +43,7 @@ Additionally, all unprefixed filenames get automatically prefixed based on where
 
 ## Subtitle Injection
 **CMT has the ability to automatically inject subtitles for imported audio files**, given subtitle files are provided:
-- Subtitle files have to be structured the same way reskin subtitles are (e.g. ``[ ["*LAUGHTER*"], [0] ]``)
+- Subtitle files have to be structured the same way SubtitleFetcher expects them (e.g. ``[ ["*LAUGHTER*", 0] ]``)
 - Subtitle files have to have the same name as their corresponding audio file.
 - Subtitle files have to be ``.txt``.
 
