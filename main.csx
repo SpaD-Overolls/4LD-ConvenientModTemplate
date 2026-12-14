@@ -64,7 +64,7 @@ void Build(bool forceExport = false)
 		// generate DataLib payload if using DL
 		if (usesDL)
 		{
-			GenerateDataLibPayload(mod.key, scriptPath);
+			GenerateDataLibPayloads(mod.key, scriptPath);
 		}
 		
 		// UMP load
@@ -96,7 +96,7 @@ void Build(bool forceExport = false)
 	}
 	finally
 	{
-		CleanUpDataLibPayload(scriptPath);
+		CleanUpDataLibPayloads(scriptPath);
 		SetUpModEnvironment(null, false);
 	}
 	

@@ -1,6 +1,5 @@
 using System.IO;
 using System.Text;
-using System.Text.RegularExpressions;
 using UndertaleModLib.Models;
 
 void AssignParent(string ChildName, string ParentName)
@@ -21,6 +20,7 @@ void SetUpModEnvironment(DataLibMod mod, bool forceExport)
 }
 
 // generating a gml_Object_DataLib_Create_0.gml with all the entries
+// as well as creating patches for gml_GlobalScript_TextboxScripts
 void GenerateDataLibPayload(string modKey, string scriptPath)
 {
 	if (String.IsNullOrEmpty(modKey)) return;
@@ -29,7 +29,7 @@ void GenerateDataLibPayload(string modKey, string scriptPath)
 	string codeDir = Path.Combine(scriptPath, "code");
 	Directory.CreateDirectory(codeDir);
 	
-	string outputPath = Path.Combine(codeDir, "gml_Object_DataLib_Create_0.gml");
+	string outputPath = Path.Combine(codeDir, "dl_Object_DataLib_Create_0.gml");
 	StringBuilder payload = new StringBuilder();
 	
 	payload.AppendLine("/// PATCH");
@@ -62,9 +62,16 @@ void GenerateDataLibPayload(string modKey, string scriptPath)
 			{
 				string content = File.ReadAllText(file).Trim();
 				if (string.IsNullOrEmpty(content)) continue;
-
+				
 				payload.AppendLine();
 				payload.AppendLine($"register_{registerType}({{");
+				
+				if (!content.Contains("Key:"))
+				{
+					string char_key = ParseCharacterKey(Path.GetFileNameWithoutExtension(file), modKey);
+					payload.AppendLine($"Key: \"{char_key}\",");
+				}
+				
 				payload.AppendLine(content);
 				payload.AppendLine("});");
 			}
@@ -73,15 +80,63 @@ void GenerateDataLibPayload(string modKey, string scriptPath)
 	
 	payload.AppendLine("/// END");
 	File.WriteAllText(outputPath, payload.ToString());
+	
+	// dialgue!
+	payload.Clear();
+	string dialogueDir = Path.Combine(scriptPath, "dialogue");
+	if (Directory.Exists(dialogueDir))
+	{
+		bool at_least_one_dialogue = false;
+		string salvDir = Path.Combine(dialogueDir, "Salvage");
+		if (Directory.Exists(salvDir))
+		{
+			payload.AppendLine("/// PATCH");
+			payload.AppendLine("/// AFTER");
+			payload.AppendLine("            switch (salvage_dialogue_key)");
+			payload.AppendLine("            {");
+			payload.AppendLine("/// CODE");
+			
+			foreach (string file in Directory.GetFiles(salvDir, "*.gml", SearchOption.AllDirectories))
+			{
+				string content = File.ReadAllText(file).Trim();
+				if (string.IsNullOrEmpty(content)) continue;
+				
+				string char_key = ParseCharacterKey(Path.GetFileNameWithoutExtension(file), modKey);
+				at_least_one_dialogue = true;
+				
+				payload.AppendLine($"case \"{char_key}\": success = true;");
+				payload.AppendLine(content);
+				payload.AppendLine("break;");
+			}
+			
+			payload.AppendLine("/// END");
+		}
+		
+		if (at_least_one_dialogue)
+		{
+			outputPath = Path.Combine(codeDir, "dl_GlobalScript_TextboxScripts.gml");
+			File.WriteAllText(outputPath, payload.ToString());
+		}
+	}
+}
+
+string ParseCharacterKey(string key, string modKey)
+{
+	if (key.StartsWith("c_"))
+		return key;
+	
+	return $"c_{modKey}_{key}";
 }
 
 void CleanUpDataLibPayload(string scriptPath)
 {
-	string outputPath = Path.Combine(scriptPath, "code", "gml_Object_DataLib_Create_0.gml");
-	if (File.Exists(outputPath))
-	{
-		File.Delete(outputPath);
-	}
+	string payloadPath = Path.Combine(scriptPath, "code", "dl_Object_DataLib_Create_0.gml");
+	if (File.Exists(payloadPath))
+		File.Delete(payloadPath);
+	
+	payloadPath = Path.Combine(scriptPath, "code", "dl_GlobalScript_TextboxScripts.gml");
+	if (File.Exists(payloadPath))
+		File.Delete(payloadPath);
 }
 
 void AutomaticParenting(DataLibLoader loader, bool usesDL)

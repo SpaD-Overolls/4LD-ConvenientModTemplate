@@ -71,6 +71,11 @@ class DataLibLoader : UMPLoader
 		{
 			fileName = "gml_Object_" + fileName;
 		}
+		// payload files
+		else if (fileName.StartsWith("dl_"))
+		{
+			fileName = $"gml{fileName.Substring(2)}";
+		}
 		// Mod Singleton creation
 		else if (fileName.StartsWith("MOD") && !String.IsNullOrEmpty(ModInfo.key))
 		{
