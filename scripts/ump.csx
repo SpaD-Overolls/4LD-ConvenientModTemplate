@@ -1316,22 +1316,8 @@ abstract class UMPLoader
         /// <returns></returns>
         public static string CreateFunctionCode (string functionName, List<string> args, string functionBody)
         {
-            List<string> gmlArgs = new();
-            // initializing args, unless they are argumentN in gamemaker because those already work normally
-            for (int j = 0; j < args.Count; j++)
-            {
-                gmlArgs.Add("argument" + j);
-                string arg = args[j];
-                if (arg.StartsWith("argument"))
-                {
-                    continue;
-                }
-                else
-                {
-                    functionBody = $"var {arg} = argument{j};" + functionBody;
-                }
-            }
-            return $"function {functionName}({string.Join(", ", gmlArgs)}) {{ {functionBody} }}";
+			// this thing kept ruining my functions so i killed it
+            return $"function {functionName}({string.Join(", ", args)}) {{ {functionBody} }}";
         }
     }
     
