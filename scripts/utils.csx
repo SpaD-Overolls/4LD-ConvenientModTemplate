@@ -15,8 +15,9 @@ void AssignParent(string ChildName, string ParentName)
 void SetUpModEnvironment(DataLibMod mod, bool forceExport)
 {
     Environment.SetEnvironmentVariable("DATALIB_MOD_KEY", mod?.key);
-    Environment.SetEnvironmentVariable("DATALIB_EMBED_AUDIO", forceExport ? "False" : mod?.embed_audio.ToString());
-    Environment.SetEnvironmentVariable("DATALIB_EMBED_SPRITES", forceExport ? "False" : mod?.embed_sprites.ToString());
+    Environment.SetEnvironmentVariable("CMT_EMBED_AUDIO", forceExport ? "False" : mod?.embed_audio.ToString());
+    Environment.SetEnvironmentVariable("CMT_EMBED_SPRITES", forceExport ? "False" : mod?.embed_sprites.ToString());
+    Environment.SetEnvironmentVariable("CMT_DEFAULT_ORIGIN_PRESET", mod?.default_sprite_origin.ToString());
 }
 
 // generating a gml_Object_DataLib_Create_0.gml with all the entries
@@ -125,7 +126,7 @@ string ParseCharacterKey(string key, string modKey)
 	if (key.StartsWith("c_"))
 		return key;
 	
-	return $"c_{modKey}_{key}";
+	return $"c_{modKey.ToUpperInvariant()}_{key.ToLowerInvariant()}";
 }
 
 void CleanUpDataLibPayload(string scriptPath)
@@ -137,6 +138,19 @@ void CleanUpDataLibPayload(string scriptPath)
 	payloadPath = Path.Combine(scriptPath, "code", "dl_GlobalScript_TextboxScripts.gml");
 	if (File.Exists(payloadPath))
 		File.Delete(payloadPath);
+    
+    payloadPath = Path.Combine(scriptPath, "code", "dl_GlobalScript_VoiceLineSubtitles.gml");
+	if (File.Exists(payloadPath))
+		File.Delete(payloadPath);
+}
+
+void CleanUpEnvironment(string scriptPath)
+{
+    CleanUpDataLibPayload(scriptPath);
+    SetUpModEnvironment(null, false);
+    Environment.SetEnvironmentVariable("CMT_DATA_MODIFIED", null);
+    Environment.SetEnvironmentVariable("CMT_COMPILING_FOR_G3M", null);
+    Environment.SetEnvironmentVariable("CMT_SCRIPT_PATH", null);
 }
 
 void AutomaticParenting(DataLibLoader loader, bool usesDL)
@@ -155,4 +169,36 @@ void AutomaticParenting(DataLibLoader loader, bool usesDL)
 	{
 		AssignParent(objName, "oMinigameParent");
 	}
+}
+
+void CopyDirectory(string sourceDir, string destinationDir, bool filterForAssets = false)
+{
+    if (!Directory.Exists(sourceDir)) return;
+
+    Directory.CreateDirectory(destinationDir);
+    
+    var allowedExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) 
+    { 
+        ".png", ".ogg", ".wav", ".json"
+    };
+    
+    foreach (string file in Directory.GetFiles(sourceDir))
+    {
+        if (filterForAssets)
+        {
+            string ext = Path.GetExtension(file);
+            if (!allowedExtensions.Contains(ext))
+            {
+                continue;
+            }
+        }
+        string destFile = Path.Combine(destinationDir, Path.GetFileName(file));
+        File.Copy(file, destFile, true);
+    }
+
+    foreach (string subDir in Directory.GetDirectories(sourceDir))
+    {
+        string destSubDir = Path.Combine(destinationDir, Path.GetFileName(subDir));
+        CopyDirectory(subDir, destSubDir);
+    }
 }

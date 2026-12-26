@@ -1,8 +1,5 @@
-// Texture packer by Samuel Roy
-// Uses code from https://github.com/mfascia/TexturePacker
-// Modified by NERS for UMP usage
-
-// Modified by SpaD_Overolls for use with UMP for Frickbear's 3
+#load "ImportGraphicsFB3CMTOriginManagement.csx"
+#load "loader.csx"
 
 using System;
 using System.IO;
@@ -10,24 +7,43 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using UndertaleModLib.Util;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using G3MLib.DataFile;
+using G3MLib.DataFile.Models;
+using G3MLib.DataFile.Util;
 using ImageMagick;
 
 EnsureDataLoaded();
 
-static List<MagickImage> imagesToCleanup = new();
-bool importAsSprite = true;
 Regex sprFrameRegex = new(@"^(.+?)(?:_(\d+))$", RegexOptions.Compiled);
-string importFolder = CheckValidity();
 
+string scriptPath = Path.Combine(Path.GetDirectoryName(ScriptPath), "..");
+string jsonPath = Path.Combine(scriptPath, "datalib.json");
+
+DataLibMod mod;
+if (File.Exists(jsonPath))
+    mod = JsonSerializer.Deserialize<DataLibMod>(File.ReadAllText(jsonPath));
+else
+    mod = new();
+
+mod.key = Regex.Replace(mod.key ?? "", "[^a-zA-Z0-9]", "").ToUpperInvariant();
+
+string importFolder = CheckValidity();
+var spriteOrigins = LoadAllOrigins(importFolder);
+
+static List<MagickImage> imagesToCleanup = new();
 bool noMasksForBasicRectangles = Data.IsVersionAtLeast(2022, 9);
 
-bool applyTextureGroups = Environment.GetEnvironmentVariable("DATALIB_EMBED_SPRITES") == "False";
-string modKey = Environment.GetEnvironmentVariable("DATALIB_MOD_KEY") ?? "";
+string defaultOriginPreset = mod.default_sprite_origin;
+string modKey = mod.key;
+
+bool applyTextureGroups = true;
+
+string packDir = Path.Combine(scriptPath, "Packager");
 
 try
 {
-    string packDir = Path.Combine(ExePath, "Packager");
     Directory.CreateDirectory(packDir);
 
     string sourcePath = importFolder;
@@ -44,7 +60,7 @@ try
     int lastTextPageItem = Data.TexturePageItems.Count - 1;
 
     bool bboxMasks = Data.IsVersionAtLeast(2024, 6);
-    Dictionary<UndertaleSprite, Node> maskNodes = new();
+    Dictionary<GameMakerSprite, Node> maskNodes = new();
 
     string prefix = outName.Replace(Path.GetExtension(outName), "");
     int atlasCount = 0;
@@ -54,32 +70,38 @@ try
         using MagickImage atlasImage = TextureWorker.ReadBGRAImageFromFile(atlasName);
         IPixelCollection<byte> atlasPixels = atlasImage.GetPixels();
 
-        UndertaleEmbeddedTexture texture = new();
-        texture.Name = new UndertaleString($"Texture {++lastTextPage}");
+        GameMakerEmbeddedTexture texture = new();
+        texture.Name = new GameMakerString($"Texture {++lastTextPage}");
         texture.TextureData.Image = GMImage.FromMagickImage(atlasImage).ConvertToPng();
         Data.EmbeddedTextures.Add(texture);
-		
-		// 					TEXTURE GROUPS!
-		// TODO: actually write EXTERNAL textures EXTERNALLY
-		//
-		// 												:kanaglad:
-		//														- Spa
-		UndertaleTextureGroupInfo targetTexGroup = null;
-		if (applyTextureGroups && !string.IsNullOrEmpty(atlas.TextureGroup))
-		{
-			targetTexGroup = Data.TextureGroupInfo?.ByName(atlas.TextureGroup);
-			if (targetTexGroup != null && !targetTexGroup.TexturePages.Any(x => x.Resource == texture))
-			{
-				targetTexGroup.TexturePages.Add(new UndertaleResourceById<UndertaleEmbeddedTexture, UndertaleChunkTXTR>(texture));
-			}
-		}
-		
+        
+        //                     ABOUT TEXTURE GROUPS!
+        // While this script does mark textures as being from different groups,
+        // it doesn't actually generate new extrnal files, so the textures
+        // end up being embedded into data.win anyway.
+        //
+        // I think it could be possible to make this work, however it
+        // most likely will not work with either G3M or sFB3m, making it
+        // exclusive to manual installation, which is rather unfortunate.
+        //
+        //                                                 :kanaglad:
+        //                                                        - Spa
+        GameMakerTextureGroupInfo targetTexGroup = null;
+        if (applyTextureGroups && !string.IsNullOrEmpty(atlas.TextureGroup))
+        {
+            targetTexGroup = Data.TextureGroupInfo?.ByName(atlas.TextureGroup);
+            if (targetTexGroup != null && !targetTexGroup.TexturePages.Any(x => x.Resource == texture))
+            {
+                targetTexGroup.TexturePages.Add(new GameMakerResourceById<GameMakerEmbeddedTexture, GameMakerChunkTXTR>(texture));
+            }
+        }
+        
         foreach (Node n in atlas.Nodes)
         {
             if (n.Texture != null)
             {
-                UndertaleTexturePageItem texturePageItem = new();
-                texturePageItem.Name = new UndertaleString($"PageItem {++lastTextPageItem}");
+                GameMakerTexturePageItem texturePageItem = new();
+                texturePageItem.Name = new GameMakerString($"PageItem {++lastTextPageItem}");
                 texturePageItem.SourceX = (ushort)n.Bounds.X;
                 texturePageItem.SourceY = (ushort)n.Bounds.Y;
                 texturePageItem.SourceWidth = (ushort)n.Bounds.Width;
@@ -91,49 +113,53 @@ try
                 texturePageItem.BoundingWidth = (ushort)n.Texture.BoundingWidth;
                 texturePageItem.BoundingHeight = (ushort)n.Texture.BoundingHeight;
                 texturePageItem.TexturePage = texture;
-				
+                
                 Data.TexturePageItems.Add(texturePageItem);
-				
+                
                 string stripped = Path.GetFileNameWithoutExtension(n.Texture.Source);
-				bool isMaze = n.Texture.IsMazeTexture;
+                bool isMaze = n.Texture.IsMazeTexture;
 
                 SpriteType spriteType = SpriteType.Sprite;
 
                 if (spriteType == SpriteType.Sprite)
                 {
                     string spriteName;
+                    string spriteNameOrig;
                     int frame = 0;
                     try
                     {
                         var spriteParts = sprFrameRegex.Match(stripped);
                         if (spriteParts.Success)
-						{
-							spriteName = spriteParts.Groups[1].Value;
-							Int32.TryParse(spriteParts.Groups[2].Value, out frame);
-						}
-						else
-						{
-							spriteName = stripped;
-							frame = 0;
-						}
-						
-						// PREFIX STUFF
-						string typePrefix = n.Texture.TextureGroup switch
                         {
-							"Renders" => "FB_",
-							"ConceptArt" => "CA_",
-							_ => "s"
+                            spriteName = spriteParts.Groups[1].Value;
+                            Int32.TryParse(spriteParts.Groups[2].Value, out frame);
+                        }
+                        else
+                        {
+                            spriteName = stripped;
+                            frame = 0;
+                        }
+                        
+                        // store original sprite name
+                        spriteNameOrig = spriteName;
+                        
+                        // PREFIX STUFF
+                        string typePrefix = n.Texture.TextureGroup switch
+                        {
+                            "Renders" => "FB_",
+                            "ConceptArt" => "CA_",
+                            _ => "s"
                         };
-						
-						// technically there will be problems with files like
-						// "sun_0.png" being treated like already prefixed
-						// however this is something people will have to avoid themselves
-						if (!spriteName.StartsWith(typePrefix))
-						{
-							string fPrefix = string.IsNullOrEmpty(modKey) ? "" : $"{modKey}_";
-							
-							spriteName = $"{typePrefix}{fPrefix}{spriteName}";
-						}
+                        
+                        // technically there will be problems with files like
+                        // "sun_0.png" being treated like already prefixed
+                        // however this is something people will have to avoid themselves
+                        if (!spriteName.StartsWith(typePrefix))
+                        {
+                            string fPrefix = string.IsNullOrEmpty(modKey) ? "" : $"{modKey}_";
+                            
+                            spriteName = $"{typePrefix}{fPrefix}{spriteName}";
+                        }
                     }
                     catch (Exception e)
                     {
@@ -141,36 +167,62 @@ try
                         continue;
                     }
 
-                    UndertaleSprite.TextureEntry texentry = new();
+                    GameMakerSprite.TextureEntry texentry = new();
                     texentry.Texture = texturePageItem;
 
-                    UndertaleSprite sprite = Data.Sprites.ByName(spriteName);
+                    GameMakerSprite sprite = Data.Sprites.ByName(spriteName);
                     if (sprite is null)
                     {
-                        UndertaleString spriteUTString = Data.Strings.MakeString(spriteName);
-                        UndertaleSprite newSprite = new();
+                        GameMakerString spriteUTString = Data.Strings.MakeString(spriteName);
+                        GameMakerSprite newSprite = new();
                         newSprite.Name = spriteUTString;
                         newSprite.Width = (uint)n.Texture.BoundingWidth;
                         newSprite.Height = (uint)n.Texture.BoundingHeight;
-						
-						// split logic for textures/sprites
-						// because FB3 expects 3D textures to take up the entire texture page
+                        
+                        // split logic for textures/sprites
+                        // because FB3 expects 3D textures to take up the entire texture page
                         newSprite.MarginLeft = isMaze ? 0 : n.Texture.TargetX;
-						newSprite.MarginTop = isMaze ? 0 : n.Texture.TargetY;
-						
-						if (isMaze)
-						{
-							newSprite.MarginRight = (int)newSprite.Width - 1;
-							newSprite.MarginBottom = (int)newSprite.Height - 1;
-						}
-						else
-						{
-							newSprite.MarginRight = n.Texture.TargetX + n.Bounds.Width - 1;
-							newSprite.MarginBottom = n.Texture.TargetY + n.Bounds.Height - 1;
-						}
-						
-                        newSprite.OriginX = 0;
-                        newSprite.OriginY = 0;
+                        newSprite.MarginTop = isMaze ? 0 : n.Texture.TargetY;
+                        
+                        if (isMaze)
+                        {
+                            newSprite.MarginRight = (int)newSprite.Width - 1;
+                            newSprite.MarginBottom = (int)newSprite.Height - 1;
+                        }
+                        else
+                        {
+                            newSprite.MarginRight = n.Texture.TargetX + n.Bounds.Width - 1;
+                            newSprite.MarginBottom = n.Texture.TargetY + n.Bounds.Height - 1;
+                        }
+                        
+                        // parse and apply origin
+                        int ox = 0;
+                        int oy = 0;
+                        
+                        if (spriteOrigins.TryGetValue(spriteName, out JsonElement originElem) ||
+                            spriteOrigins.TryGetValue(spriteNameOrig, out originElem))
+                        {
+                            (ox, oy) = ResolveOrigin(originElem, (int)newSprite.Width, (int)newSprite.Height);
+                        }
+                        else
+                        {
+                            string targetPreset = defaultOriginPreset;
+                            
+                            if (n.Texture.TextureGroup == "Default")
+                            {
+                                if (spriteName.Contains("Tile_"))
+                                    targetPreset = "topleft";
+                                
+                                if (spriteName.Contains("Jumpscare_"))
+                                    targetPreset = "center";
+                            }
+                            
+                            (ox, oy) = ResolveOrigin(targetPreset, (int)newSprite.Width, (int)newSprite.Height);
+                        }
+                        
+                        newSprite.OriginX = ox;
+                        newSprite.OriginY = oy;
+                        
                         if (frame > 0)
                         {
                             for (int i = 0; i < frame; i++)
@@ -178,29 +230,29 @@ try
                         }
 
                         if (!noMasksForBasicRectangles ||
-                            newSprite.SepMasks is not (UndertaleSprite.SepMaskType.AxisAlignedRect or UndertaleSprite.SepMaskType.RotatedRect))
+                            newSprite.SepMasks is not (GameMakerSprite.SepMaskType.AxisAlignedRect or GameMakerSprite.SepMaskType.RotatedRect))
                         {
                             maskNodes.Add(newSprite, n);
                         }
 
                         newSprite.Textures.Add(texentry);
                         Data.Sprites.Add(newSprite);
-						
-						// texture groups
-						if (targetTexGroup != null && !targetTexGroup.Sprites.Any(x => x.Resource == newSprite))
-						{
-							targetTexGroup.Sprites.Add(new UndertaleResourceById<UndertaleSprite, UndertaleChunkSPRT>(newSprite));
-						}
-						
+                        
+                        // texture groups
+                        if (targetTexGroup != null && !targetTexGroup.Sprites.Any(x => x.Resource == newSprite))
+                        {
+                            targetTexGroup.Sprites.Add(new GameMakerResourceById<GameMakerSprite, GameMakerChunkSPRT>(newSprite));
+                        }
+                        
                         continue;
                     }
-					
-					// update sprite's texture group if its not a new sprite
-					if (targetTexGroup != null && !targetTexGroup.Sprites.Any(x => x.Resource == sprite))
-					{
-						targetTexGroup.Sprites.Add(new UndertaleResourceById<UndertaleSprite, UndertaleChunkSPRT>(sprite));
-					}
-					
+                    
+                    // update sprite's texture group if its not a new sprite
+                    if (targetTexGroup != null && !targetTexGroup.Sprites.Any(x => x.Resource == sprite))
+                    {
+                        targetTexGroup.Sprites.Add(new GameMakerResourceById<GameMakerSprite, GameMakerChunkSPRT>(sprite));
+                    }
+                    
                     if (frame > sprite.Textures.Count - 1)
                     {
                         while (frame > sprite.Textures.Count - 1)
@@ -219,21 +271,21 @@ try
 
                     bool grewBoundingBox = false;
                     bool fullImageBbox = sprite.BBoxMode == 1;
-					
-					// split logic again
-					int marginLeft = 0;
+                    
+                    // split logic again
+                    int marginLeft = 0;
                     int marginRight = (int)sprite.Width - 1;
                     int marginTop = 0;
                     int marginBottom = (int)sprite.Height - 1;
-					
-					if (!isMaze)
-					{
-						marginLeft = fullImageBbox ? 0 : n.Texture.TargetX;
-						marginRight = fullImageBbox ? ((int)sprite.Width - 1) : (n.Texture.TargetX + n.Bounds.Width - 1);
-						marginTop = fullImageBbox ? 0 : n.Texture.TargetY;
-						marginBottom = fullImageBbox ? ((int)sprite.Height - 1) : (n.Texture.TargetY + n.Bounds.Height - 1);
-					}
-					
+                    
+                    if (!isMaze)
+                    {
+                        marginLeft = fullImageBbox ? 0 : n.Texture.TargetX;
+                        marginRight = fullImageBbox ? ((int)sprite.Width - 1) : (n.Texture.TargetX + n.Bounds.Width - 1);
+                        marginTop = fullImageBbox ? 0 : n.Texture.TargetY;
+                        marginBottom = fullImageBbox ? ((int)sprite.Height - 1) : (n.Texture.TargetY + n.Bounds.Height - 1);
+                    }
+                    
                     if (marginLeft < sprite.MarginLeft)
                     {
                         sprite.MarginLeft = marginLeft;
@@ -256,11 +308,11 @@ try
                     }
 
                     if (!noMasksForBasicRectangles || 
-                        sprite.SepMasks is not (UndertaleSprite.SepMaskType.AxisAlignedRect or UndertaleSprite.SepMaskType.RotatedRect) || 
+                        sprite.SepMasks is not (GameMakerSprite.SepMaskType.AxisAlignedRect or GameMakerSprite.SepMaskType.RotatedRect) || 
                         sprite.CollisionMasks.Count > 0)
                     {
                         if ((bboxMasks && grewBoundingBox) || 
-                            (sprite.SepMasks is UndertaleSprite.SepMaskType.Precise && sprite.CollisionMasks.Count == 0) || 
+                            (sprite.SepMasks is GameMakerSprite.SepMaskType.Precise && sprite.CollisionMasks.Count == 0) || 
                             (!bboxMasks && changedSpriteDimensions))
                         {
                             maskNodes[sprite] = n;
@@ -270,7 +322,7 @@ try
             }
         }
 
-        foreach ((UndertaleSprite maskSpr, Node maskNode) in maskNodes)
+        foreach ((GameMakerSprite maskSpr, Node maskNode) in maskNodes)
         {
             maskSpr.CollisionMasks.Clear();
             maskSpr.CollisionMasks.Add(maskSpr.NewMaskEntry(Data));
@@ -319,6 +371,9 @@ finally
     {
         img.Dispose();
     }
+    
+    if (Directory.Exists(packDir))
+        Directory.Delete(packDir, true);
 }
 
 public class TextureInfo
@@ -331,9 +386,9 @@ public class TextureInfo
     public int BoundingWidth;
     public int BoundingHeight;
     public MagickImage Image;
-	
-	public string TextureGroup;
-	public bool IsMazeTexture;
+    
+    public string TextureGroup;
+    public bool IsMazeTexture;
 }
 
 public enum SpriteType
@@ -377,8 +432,8 @@ public class Atlas
     public int Width;
     public int Height;
     public List<Node> Nodes;
-	
-	public string TextureGroup;
+    
+    public string TextureGroup;
 }
 
 public class Packer
@@ -405,69 +460,69 @@ public class Packer
         AtlasSize = _AtlasSize;
         DebugMode = _DebugMode;
         ScanForTextures(_SourceDir, _Pattern);
-		
+        
         Atlasses = new List<Atlas>();
-		
-		// handle maze textures separately
-		var mazeTextures = SourceTextures.Where(t => t.IsMazeTexture).ToList();
-		foreach (var mazeTex in mazeTextures)
+        
+        // handle maze textures separately
+        var mazeTextures = SourceTextures.Where(t => t.IsMazeTexture).ToList();
+        foreach (var mazeTex in mazeTextures)
         {
-			Atlas atlas = new Atlas
-			{
-				Width = mazeTex.Width,
-				Height = mazeTex.Height,
-				TextureGroup = mazeTex.TextureGroup
-			};
-			LayoutAtlas(new List<TextureInfo> { mazeTex }, atlas);
-			Atlasses.Add(atlas);
+            Atlas atlas = new Atlas
+            {
+                Width = mazeTex.Width,
+                Height = mazeTex.Height,
+                TextureGroup = mazeTex.TextureGroup
+            };
+            LayoutAtlas(new List<TextureInfo> { mazeTex }, atlas);
+            Atlasses.Add(atlas);
         }
-		
-		var regularTextures = SourceTextures.Where(t => !t.IsMazeTexture).ToList();
-		var textureGroups = _ApplyTextureGroups ? regularTextures.GroupBy(t => t.TextureGroup) 
-			: regularTextures.GroupBy(t => (string)null);
-		
-		// normal sprites
-		foreach (var group in textureGroups)
+        
+        var regularTextures = SourceTextures.Where(t => !t.IsMazeTexture).ToList();
+        var textureGroups = _ApplyTextureGroups ? regularTextures.GroupBy(t => t.TextureGroup) 
+            : regularTextures.GroupBy(t => (string)null);
+        
+        // normal sprites
+        foreach (var group in textureGroups)
         {
             List<TextureInfo> textures = group.ToList();
-			while (textures.Count > 0)
-			{
-				Atlas atlas = new Atlas();
-				atlas.Width = _AtlasSize;
-				atlas.Height = _AtlasSize;
-				atlas.TextureGroup = group.Key;
-				
-				List<TextureInfo> leftovers = LayoutAtlas(textures, atlas);
-				if (leftovers.Count == 0)
-				{
-					while (leftovers.Count == 0)
-					{
-						atlas.Width /= 2;
-						atlas.Height /= 2;
-						leftovers = LayoutAtlas(textures, atlas);
-					}
-					if (atlas.Width == 0)
-					{
-						atlas.Width = 1;
-					}
-					else
-					{
-						atlas.Width *= 2;
-					}
-					if (atlas.Height == 0)
-					{
-						atlas.Height = 1;
-					}
-					else
-					{
-						atlas.Height *= 2;
-					}
-					leftovers = LayoutAtlas(textures, atlas);
-				}
-				Atlasses.Add(atlas);
-				textures = leftovers;
-			}
-		}
+            while (textures.Count > 0)
+            {
+                Atlas atlas = new Atlas();
+                atlas.Width = _AtlasSize;
+                atlas.Height = _AtlasSize;
+                atlas.TextureGroup = group.Key;
+                
+                List<TextureInfo> leftovers = LayoutAtlas(textures, atlas);
+                if (leftovers.Count == 0)
+                {
+                    while (leftovers.Count == 0)
+                    {
+                        atlas.Width /= 2;
+                        atlas.Height /= 2;
+                        leftovers = LayoutAtlas(textures, atlas);
+                    }
+                    if (atlas.Width == 0)
+                    {
+                        atlas.Width = 1;
+                    }
+                    else
+                    {
+                        atlas.Width *= 2;
+                    }
+                    if (atlas.Height == 0)
+                    {
+                        atlas.Height = 1;
+                    }
+                    else
+                    {
+                        atlas.Height *= 2;
+                    }
+                    leftovers = LayoutAtlas(textures, atlas);
+                }
+                Atlasses.Add(atlas);
+                textures = leftovers;
+            }
+        }
     }
 
     public void SaveAtlasses(string _Destination)
@@ -520,7 +575,7 @@ public class Packer
 
             if (width <= AtlasSize && height <= AtlasSize)
             {
-				(string texGroup, bool isMaze) = ParseFolders(_Path, fi.FullName);
+                (string texGroup, bool isMaze) = ParseFolders(_Path, fi.FullName);
                 TextureInfo ti = new();
 
                 MagickReadSettings settings = new()
@@ -533,13 +588,13 @@ public class Packer
                 ti.Source = fi.FullName;
                 ti.BoundingWidth = (int)img.Width;
                 ti.BoundingHeight = (int)img.Height;
-				
-				ti.TextureGroup = texGroup;
-				ti.IsMazeTexture = isMaze;
+                
+                ti.TextureGroup = texGroup;
+                ti.IsMazeTexture = isMaze;
 
                 ti.TargetX = 0;
                 ti.TargetY = 0;
-				
+                
                 if (!isMaze)
                 {
                     img.BorderColor = MagickColors.Transparent;
@@ -560,7 +615,7 @@ public class Packer
                     }
                     img.ResetPage();
                 }
-				
+                
                 ti.Width = (int)img.Width;
                 ti.Height = (int)img.Height;
                 ti.Image = img;
@@ -575,9 +630,9 @@ public class Packer
             }
         }
     }
-	
-	// This script expects a certain folder structure to apply texture groups
-	private static (string TextureGroup, bool IsMazeTexture) ParseFolders(string rootFolder, string filePath)
+    
+    // This script expects a certain folder structure to apply texture groups
+    private static (string TextureGroup, bool IsMazeTexture) ParseFolders(string rootFolder, string filePath)
     {
         string relativeDir = Path.GetDirectoryName(Path.GetRelativePath(rootFolder, filePath));
         string texGroup = "Default";
@@ -591,8 +646,8 @@ public class Packer
                 texGroup = parts[0];
             }
         }
-		
-		// Filename triggers
+        
+        // Filename triggers
         string fileName = Path.GetFileNameWithoutExtension(filePath);
         bool matchesMazeName = fileName.Contains("TitleTex", StringComparison.OrdinalIgnoreCase) ||
                                fileName.Contains("MazeDecor", StringComparison.OrdinalIgnoreCase) ||
@@ -742,7 +797,7 @@ public class Packer
 
 string CheckValidity()
 {
-    string importFolder = Path.GetDirectoryName(ScriptPath);
+    string importFolder = Path.Combine(scriptPath, "assets", "Sprites");
 
     bool hadMessage = false;
     string currSpriteName = null;
@@ -758,51 +813,52 @@ string CheckValidity()
             throw new ScriptException("Duplicate file detected. There are " + dupFiles.Length + " files named: " + FileNameWithExtension);
 
 
-		var spriteParts = sprFrameRegex.Match(stripped);
-		if (!spriteParts.Groups[2].Success)
-			continue;
+        var spriteParts = sprFrameRegex.Match(stripped);
+        if (!spriteParts.Groups[2].Success)
+            continue;
 
-		spriteName = spriteParts.Groups[1].Value;
+        spriteName = spriteParts.Groups[1].Value;
 
-		if (!Int32.TryParse(spriteParts.Groups[2].Value, out int frame))
-			throw new ScriptException($"{spriteName} has an invalid frame index.");
-		if (frame < 0)
-			throw new ScriptException($"{spriteName} is using an invalid numbering scheme. The script has stopped for your own protection.");
+        if (!Int32.TryParse(spriteParts.Groups[2].Value, out int frame))
+            throw new ScriptException($"{spriteName} has an invalid frame index.");
+        if (frame < 0)
+            throw new ScriptException($"{spriteName} is using an invalid numbering scheme. The script has stopped for your own protection.");
 
-		if (spriteName == currSpriteName)
-			continue;
-		
-		string[][] spriteFrames = Directory.GetFiles(importFolder, $"{spriteName}_*.png", SearchOption.AllDirectories)
-										   .Select(x =>
-										   {
-											  var match = sprFrameRegex.Match(Path.GetFileNameWithoutExtension(x));
-											  if (match.Groups[2].Success)
-												  return new string[] { match.Groups[1].Value, match.Groups[2].Value };
-											  else
-												  return null;
-										   })
-										   .OfType<string[]>().ToArray();
-		if (spriteFrames.Length == 1)
-		{
-			currSpriteName = null;
-			continue;
-		}    
-		
-		int[] frameIndexes = spriteFrames.Select(x =>
-		{
-			if (Int32.TryParse(x[1], out int frame))
-				return (int?)frame;
-			else
-				return null;
-		}).OfType<int?>().Cast<int>().OrderBy(x => x).ToArray();
-		if (frameIndexes.Length == 1)
-		{
-			currSpriteName = null;
-			continue;
-		}
+        if (spriteName == currSpriteName)
+            continue;
+        
+        string[][] spriteFrames = Directory.GetFiles(importFolder, $"{spriteName}_*.png", SearchOption.AllDirectories)
+                                           .Select(x =>
+                                           {
+                                              var match = sprFrameRegex.Match(Path.GetFileNameWithoutExtension(x));
+                                              if (match.Groups[2].Success)
+                                                  return new string[] { match.Groups[1].Value, match.Groups[2].Value };
+                                              else
+                                                  return null;
+                                           })
+                                           .OfType<string[]>().ToArray();
+        if (spriteFrames.Length == 1)
+        {
+            currSpriteName = null;
+            continue;
+        }    
+        
+        int[] frameIndexes = spriteFrames.Select(x =>
+        {
+            if (Int32.TryParse(x[1], out int frame))
+                return (int?)frame;
+            else
+                return null;
+        }).OfType<int?>().Cast<int>().OrderBy(x => x).ToArray();
+        if (frameIndexes.Length == 1)
+        {
+            currSpriteName = null;
+            continue;
+        }
 
-		currSpriteName = spriteName;
+        currSpriteName = spriteName;
         
     }
     return importFolder;
 }
+

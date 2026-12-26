@@ -17,13 +17,15 @@ using UndertaleModLib.Compiler;
 
 EnsureDataLoaded();
 
+bool isCompiling = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CMT_COMPILING_FOR_G3M"));
 
 int maxCount = 1;
 
 UndertaleEmbeddedAudio audioFile = null;
 bool usesAGRP = (Data.AudioGroups.Count > 0);
 
-string importFolder = Path.GetDirectoryName(ScriptPath);
+string scriptPath = Environment.GetEnvironmentVariable("CMT_SCRIPT_PATH");
+string importFolder = Path.Combine(scriptPath, "assets", "Audio");
 string[] dirFiles = Directory.GetFiles(importFolder, "*.*", SearchOption.AllDirectories)
                              .Where(f => f.EndsWith(".ogg", StringComparison.InvariantCultureIgnoreCase) || 
                                          f.EndsWith(".wav", StringComparison.InvariantCultureIgnoreCase))
@@ -164,7 +166,24 @@ foreach (string file in dirFiles)
 	{
 		needAGRP = false;
 	}
-
+    
+    // FOR COMPILING!
+    if (isCompiling)
+	{
+		string targetGroupFolder = needAGRP ? $"audiogroup{audioGroupID}" : "audiogroup_default";
+		
+		string destDir = Path.Combine(scriptPath, "COMPILED_MOD", "assets", "Audio", targetGroupFolder);
+		Directory.CreateDirectory(destDir);
+		
+		string newFilename = soundName + Path.GetExtension(file);
+		string destFile = Path.Combine(destDir, newFilename);
+        
+		File.Copy(file, destFile, true);
+		
+		// dont modify anything
+		continue;
+	}
+    
 	// Create embedded audio entry if required.
 	if (embedSound)
 	{
@@ -328,43 +347,54 @@ foreach (string file in dirFiles)
 // Subtitle injection
 if (pendingSubtitles.Count > 0)
 {
-	UndertaleCode codeEntry = Data.Code.ByName("gml_GlobalScript_VoiceLineSubtitles");
+    StringBuilder casesBuilder = new();
+    foreach (var kvp in pendingSubtitles)
+    {
+        casesBuilder.AppendLine();
+        casesBuilder.AppendLine($"case {kvp.Key}:");
+        casesBuilder.AppendLine($"  return {kvp.Value};");
+        casesBuilder.AppendLine($"  break;");
+    }
 
-	if (codeEntry != null)
-	{
-		GlobalDecompileContext decompileContext = new(Data);
-		Underanalyzer.Decompiler.IDecompileSettings decompileSettings = new Underanalyzer.Decompiler.DecompileSettings();
-		string gmlSource = new Underanalyzer.Decompiler.DecompileContext(decompileContext, codeEntry, decompileSettings).DecompileToString();
+    if (casesBuilder.Length <= 0) return;
+    
+    if (isCompiling) // make a payload
+    {
+        casesBuilder.Insert(0, "/// AFTER\n    switch (arg0)\n    {\n/// CODE\n");
+        casesBuilder.AppendLine("/// END");
+        
+        string outputPath = Path.Combine(scriptPath, "code", "dl_GlobalScript_VoiceLineSubtitles.gml");
+        File.WriteAllText(outputPath, casesBuilder.ToString());
+    }
+    else // inject directly
+    {
+        UndertaleCode codeEntry = Data.Code.ByName("gml_GlobalScript_VoiceLineSubtitles");
 
-		StringBuilder casesBuilder = new();
-		foreach (var kvp in pendingSubtitles)
-		{
-			casesBuilder.AppendLine();
-			casesBuilder.AppendLine($"case {kvp.Key}:");
-			casesBuilder.AppendLine($"  return {kvp.Value};");
-			casesBuilder.AppendLine($"  break;");
-		}
+        if (codeEntry != null)
+        {
+            GlobalDecompileContext decompileContext = new(Data);
+            Underanalyzer.Decompiler.IDecompileSettings decompileSettings = new Underanalyzer.Decompiler.DecompileSettings();
+            string gmlSource = new Underanalyzer.Decompiler.DecompileContext(decompileContext, codeEntry, decompileSettings).DecompileToString();
+        
+            int switchIndex = gmlSource.IndexOf("switch (arg0)");
+            if (switchIndex != -1)
+            {
+                int openBraceIndex = gmlSource.IndexOf('{', switchIndex);
+                if (openBraceIndex != -1)
+                {
+                    gmlSource = gmlSource.Insert(openBraceIndex + 1, casesBuilder.ToString());
 
-		if (casesBuilder.Length > 0)
-		{
-			int switchIndex = gmlSource.IndexOf("switch (arg0)");
-			if (switchIndex != -1)
-			{
-				int openBraceIndex = gmlSource.IndexOf('{', switchIndex);
-				if (openBraceIndex != -1)
-				{
-					gmlSource = gmlSource.Insert(openBraceIndex + 1, casesBuilder.ToString());
+                    UndertaleModLib.Compiler.CompileGroup compileGroup = new(Data);
+                    compileGroup.QueueCodeReplace(codeEntry, gmlSource);
+                    var result = compileGroup.Compile();
 
-					UndertaleModLib.Compiler.CompileGroup compileGroup = new(Data);
-					compileGroup.QueueCodeReplace(codeEntry, gmlSource);
-					var result = compileGroup.Compile();
-
-					if (!result.Successful)
-					{
-						throw new Exception($"Subtitle compile failed:\n{result.PrintAllErrors(false)}");
-					}
-				}
-			}
-		}
-	}
+                    if (!result.Successful)
+                    {
+                        throw new Exception($"Subtitle compile failed:\n{result.PrintAllErrors(false)}");
+                    }
+                }
+            }
+        
+        }
+    }
 }

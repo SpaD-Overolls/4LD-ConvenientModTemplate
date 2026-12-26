@@ -3,6 +3,10 @@ using System.Collections.Generic;
 
 class DataLibMod {
 	public string key { get; set; } = "";
+    
+    // G3M stuff
+    public string name { get; set; } = "";
+    public string version { get; set; } = "1.0.0";
 	
 	// if false, modifies audiogroups
 	public bool embed_audio { get; set; } = true;
@@ -11,6 +15,8 @@ class DataLibMod {
 	// for it to be useful, the script has to be changed
 	// to actually save texture group sprites externally
 	public bool embed_sprites { get; set; } = true;
+    
+    public string default_sprite_origin { get; set; } = "topleft";
 }
 
 class DataLibLoader : UMPLoader
