@@ -3,7 +3,7 @@
 
 Originally designed for use with [DataLib](https://gamebanana.com/wips/106061), it seemed to be useful enough on its own.
 
-At the moment, it's intended for use with Undertale Mod Tool, however in the future it will be ported to G3M, making it possible to release the mods in their script form.
+It supports exporting to G3M mod format, which allows for the mod to be applied by the G3M mod loader on launch, ensuring maximum mod compatibility.
 
 # How to use
 
