@@ -32,6 +32,23 @@ Additionally, all unprefixed filenames get automatically prefixed based on where
 
 [DataLib-only] all unprefixed filenames get automatically prefixed with mod key (e.g. ``Foxy`` -> ``sMODKEY_Foxy``)
 
+## Sprite Origins and origins.json
+
+To configure sprite origins, you can write a dictionary in ``origins.json`` with sprite names (either filenames without extensions or final in-game asset names work) as keys and either one of the keywords or a two element [x, y] array as the value.
+
+```
+{
+  "sMyAnimatronicSprite": "topmiddle",
+  "MyAnimatronicSprite": [0, 12]
+}
+```
+
+Supported keywords: ``topleft``, ``topcenter``, ``topmiddle``, ``topright``, ``middleleft``, ``centerleft``, ``center``, ``middle``, ``middleright``, ``centerright``, ``bottomleft``, ``bottomcenter``, ``bottommiddle``, ``bottomright``. Unsupported keywords resolve into ``topleft``.
+
+CMT checks for instances of ``origins.json`` within ``/assets/Sprites/`` and any of its subfolders (multiple are allowed; they're combined into one dictionary).
+
+CMT automatically adjusts any sprites named ``Tile_`` to have their origin in the topleft and ``Jumpscare_`` to have their origin centered, unless configured otherwise within ``origins.json``.
+
 # Audio Import
 CMT automatically imports sprites from the ``/assets/Audio/`` folder, if one is preset.
 
@@ -53,6 +70,14 @@ As DataLib is still unreleased, DataLib integration will remain undocumented for
 # How to build
 1) Open ``data.win`` in Undertale Mod Tool.
 2) Go to Scripts -> Run other script...
-3) Run ``build_for_*.csx`` and save.
+3) Run ``build.csx``.
 
-``build_for_release.csx`` modifies external audio groups, so you should use that version carefully!
+``install.csx`` modifies external audio groups, so you should use that version carefully!
+
+# G3M support (CMT-G3M)
+
+``compile_mod.csx`` generates a version of your mod designed for use in G3M (CMT-G3M mods). CMT uses ``mod_config.json`` in its folder if one is present; otherwise it generates one automatically. (Similarly, it expects the icon to be in the folder as well, using the config name if it provides one, or ``icon.png``)
+
+The resulting G3M version is applied to the game in a way very similar to running ``install.csx``, which means the players are able to easily stack multiple CMT-G3M mods with much more flexibility than other formats (such as data.win fusion, or even .g3mpatch application) while also making the mod itself version-agnostic (CMT-G3M mods can be installed on any version as long as their changes can be successfully applied)
+
+**IMPORTANT**: CMT-G3M mods have to be configured as **separate steps** within G3M, as having them within the same step as other mods completely negates all benefits the format has over other mod formats.
