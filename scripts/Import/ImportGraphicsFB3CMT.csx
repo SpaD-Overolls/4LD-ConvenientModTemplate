@@ -31,6 +31,10 @@ string modKey = Environment.GetEnvironmentVariable("DATALIB_MOD_KEY") ?? "";
 
 bool isCompiling = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CMT_COMPILING_FOR_G3M"));
 
+// dont need this when compiling
+if (isCompiling)
+    return;
+
 string packDir = Path.Combine(ExePath, "Packager");
 
 try

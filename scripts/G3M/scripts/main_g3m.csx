@@ -10,7 +10,7 @@ using System.Text.RegularExpressions;
 
 void Build()
 {
-    string scriptPath = Path.Combine(Path.GetDirectoryName(ScriptPath), "..");
+    string scriptPath = Path.Combine(Path.GetDirectoryName(ScriptPath));
 	string jsonPath = Path.Combine(scriptPath, "datalib.json");
 	
 	DataLibMod mod;
@@ -21,12 +21,12 @@ void Build()
 			mod = JsonSerializer.Deserialize<DataLibMod>(File.ReadAllText(jsonPath));
 			if (mod == null)
 			{
-				throw new ScriptException("datalib.json is empty or null! Import aborted.");
+				mod = new();
 			}
 		}
 		catch (JsonException ex)
 		{
-			throw new ScriptException($"Failed to parse datalib.json: {ex.Message}\nImport aborted.");
+			mod = new();
 		}
 	}
 	else

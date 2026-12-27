@@ -360,7 +360,7 @@ if (pendingSubtitles.Count > 0)
     
     if (isCompiling) // make a payload
     {
-        casesBuilder.Insert(0, "/// AFTER\n    switch (arg0)\n    {\n/// CODE\n");
+        casesBuilder.Insert(0, "/// PATCH\n\n\n/// AFTER\n    switch (arg0)\n    {\n/// CODE\n");
         casesBuilder.AppendLine("/// END");
         
         string outputPath = Path.Combine(scriptPath, "code", "dl_GlobalScript_VoiceLineSubtitles.gml");

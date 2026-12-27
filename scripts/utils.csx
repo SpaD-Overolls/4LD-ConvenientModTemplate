@@ -53,19 +53,34 @@ void GenerateDataLibPayload(string modKey, string scriptPath)
 	
 	payload.AppendLine("});");
 	
+    // DataLib entry injection
 	if (Directory.Exists(dataDir))
 	{
+        // this is needed to prevent mods from requesting nonexistent classes
+        string other10Code = "";
+        if (Data.Code.ByName("gml_Object_DataLib_Other_10") != null)
+        {
+            other10Code = GetDecompiledText("gml_Object_DataLib_Other_10");
+        }
+        
 		foreach (string subDir in Directory.GetDirectories(dataDir))
 		{
-			string registerType = Path.GetFileName(subDir).ToLowerInvariant();
-
+			string registerType = ToSnakeCase(Path.GetFileName(subDir));
+            string funcName = $"register_{registerType}";
+            
+            // dont inject class if it doesnt exist
+            if (!other10Code.Contains($"function {funcName}"))
+			{
+				continue;
+			}
+            
 			foreach (string file in Directory.GetFiles(subDir, "*.gml", SearchOption.AllDirectories))
 			{
 				string content = File.ReadAllText(file).Trim();
 				if (string.IsNullOrEmpty(content)) continue;
 				
 				payload.AppendLine();
-				payload.AppendLine($"register_{registerType}({{");
+				payload.AppendLine($"{funcName}({{");
 				
 				if (!content.Contains("Key:"))
 				{
@@ -127,6 +142,41 @@ string ParseCharacterKey(string key, string modKey)
 		return key;
 	
 	return $"c_{modKey.ToUpperInvariant()}_{key.ToLowerInvariant()}";
+}
+
+string ToSnakeCase(string text)
+{
+    if (string.IsNullOrEmpty(text))
+        return text;
+    
+    var sb = new StringBuilder(text.Length + 4);
+    
+    for (int i = 0; i < text.Length; i++)
+    {
+        char c = text[i];
+        
+        if (char.IsUpper(c))
+        {
+            if (i > 0)
+            {
+                bool prevIsUpper = char.IsUpper(text[i - 1]);
+                bool nextIsLower = i + 1 < text.Length && char.IsLower(text[i + 1]);
+
+                if (!prevIsUpper || nextIsLower)
+                {
+                    sb.Append('_');
+                }
+            }
+            
+            sb.Append(char.ToLowerInvariant(c));
+        }
+        else
+        {
+            sb.Append(c);
+        }
+    }
+    
+    return sb.ToString();
 }
 
 void CleanUpDataLibPayload(string scriptPath)
@@ -199,6 +249,6 @@ void CopyDirectory(string sourceDir, string destinationDir, bool filterForAssets
     foreach (string subDir in Directory.GetDirectories(sourceDir))
     {
         string destSubDir = Path.Combine(destinationDir, Path.GetFileName(subDir));
-        CopyDirectory(subDir, destSubDir);
+        CopyDirectory(subDir, destSubDir, filterForAssets);
     }
 }
