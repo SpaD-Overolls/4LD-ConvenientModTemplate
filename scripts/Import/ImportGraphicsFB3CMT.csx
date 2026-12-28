@@ -148,10 +148,10 @@ try
                             _ => "s"
                         };
                         
-                        // technically there will be problems with files like
-                        // "sun_0.png" being treated like already prefixed
-                        // however this is something people will have to avoid themselves
-                        if (!spriteName.StartsWith(typePrefix))
+                        bool hasExistingPrefix = spriteName.StartsWith("FB_") || spriteName.StartsWith("CA_") ||
+                            (spriteName.Length > 1 && spriteName[0] == 's' && char.IsUpper(spriteName[1]));
+                        
+                        if (!hasExistingPrefix)
                         {
                             string fPrefix = string.IsNullOrEmpty(modKey) ? "" : $"{modKey}_";
                             
