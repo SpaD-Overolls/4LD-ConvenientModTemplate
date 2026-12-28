@@ -25,7 +25,8 @@ var spriteOrigins = LoadAllOrigins(importFolder);
 
 bool noMasksForBasicRectangles = Data.IsVersionAtLeast(2022, 9);
 
-bool applyTextureGroups = Environment.GetEnvironmentVariable("CMT_EMBED_SPRITES") == "False";
+//bool applyTextureGroups = Environment.GetEnvironmentVariable("CMT_EMBED_SPRITES") == "False";
+bool applyTextureGroups = false;
 string defaultOriginPreset = Environment.GetEnvironmentVariable("CMT_DEFAULT_ORIGIN_PRESET") ?? "topleft";
 string modKey = Environment.GetEnvironmentVariable("DATALIB_MOD_KEY") ?? "";
 
@@ -82,14 +83,15 @@ try
         //                                                 :kanaglad:
         //                                                        - Spa
         UndertaleTextureGroupInfo targetTexGroup = null;
-        if (applyTextureGroups && !string.IsNullOrEmpty(atlas.TextureGroup))
+        // commented out because all it does is BREAK THINGS
+        /*if (applyTextureGroups && !string.IsNullOrEmpty(atlas.TextureGroup))
         {
             targetTexGroup = Data.TextureGroupInfo?.ByName(atlas.TextureGroup);
             if (targetTexGroup != null && !targetTexGroup.TexturePages.Any(x => x.Resource == texture))
             {
                 targetTexGroup.TexturePages.Add(new UndertaleResourceById<UndertaleEmbeddedTexture, UndertaleChunkTXTR>(texture));
             }
-        }
+        }*/
         
         foreach (Node n in atlas.Nodes)
         {
@@ -233,20 +235,21 @@ try
                         newSprite.Textures.Add(texentry);
                         Data.Sprites.Add(newSprite);
                         
-                        // texture groups
-                        if (targetTexGroup != null && !targetTexGroup.Sprites.Any(x => x.Resource == newSprite))
+                        // texture groups // commented out bcos useless
+                        /*if (targetTexGroup != null && !targetTexGroup.Sprites.Any(x => x.Resource == newSprite))
                         {
                             targetTexGroup.Sprites.Add(new UndertaleResourceById<UndertaleSprite, UndertaleChunkSPRT>(newSprite));
-                        }
+                        }*/
                         
                         continue;
                     }
                     
                     // update sprite's texture group if its not a new sprite
-                    if (targetTexGroup != null && !targetTexGroup.Sprites.Any(x => x.Resource == sprite))
+                    // commented out bcos useless
+                    /*if (targetTexGroup != null && !targetTexGroup.Sprites.Any(x => x.Resource == sprite))
                     {
                         targetTexGroup.Sprites.Add(new UndertaleResourceById<UndertaleSprite, UndertaleChunkSPRT>(sprite));
-                    }
+                    }*/
                     
                     if (frame > sprite.Textures.Count - 1)
                     {

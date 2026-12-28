@@ -39,7 +39,7 @@ bool noMasksForBasicRectangles = Data.IsVersionAtLeast(2022, 9);
 string defaultOriginPreset = mod.default_sprite_origin;
 string modKey = mod.key;
 
-bool applyTextureGroups = true;
+bool applyTextureGroups = false;
 
 string packDir = Path.Combine(scriptPath, "Packager");
 
@@ -75,27 +75,6 @@ try
         texture.Name = new GameMakerString($"Texture {++lastTextPage}");
         texture.TextureData.Image = GMImage.FromMagickImage(atlasImage).ConvertToPng();
         Data.EmbeddedTextures.Add(texture);
-        
-        //                     ABOUT TEXTURE GROUPS!
-        // While this script does mark textures as being from different groups,
-        // it doesn't actually generate new extrnal files, so the textures
-        // end up being embedded into data.win anyway.
-        //
-        // I think it could be possible to make this work, however it
-        // most likely will not work with either G3M or sFB3m, making it
-        // exclusive to manual installation, which is rather unfortunate.
-        //
-        //                                                 :kanaglad:
-        //                                                        - Spa
-        GameMakerTextureGroupInfo targetTexGroup = null;
-        if (applyTextureGroups && !string.IsNullOrEmpty(atlas.TextureGroup))
-        {
-            targetTexGroup = Data.TextureGroupInfo?.ByName(atlas.TextureGroup);
-            if (targetTexGroup != null && !targetTexGroup.TexturePages.Any(x => x.Resource == texture))
-            {
-                targetTexGroup.TexturePages.Add(new GameMakerResourceById<GameMakerEmbeddedTexture, GameMakerChunkTXTR>(texture));
-            }
-        }
         
         foreach (Node n in atlas.Nodes)
         {
@@ -239,19 +218,7 @@ try
                         newSprite.Textures.Add(texentry);
                         Data.Sprites.Add(newSprite);
                         
-                        // texture groups
-                        if (targetTexGroup != null && !targetTexGroup.Sprites.Any(x => x.Resource == newSprite))
-                        {
-                            targetTexGroup.Sprites.Add(new GameMakerResourceById<GameMakerSprite, GameMakerChunkSPRT>(newSprite));
-                        }
-                        
                         continue;
-                    }
-                    
-                    // update sprite's texture group if its not a new sprite
-                    if (targetTexGroup != null && !targetTexGroup.Sprites.Any(x => x.Resource == sprite))
-                    {
-                        targetTexGroup.Sprites.Add(new GameMakerResourceById<GameMakerSprite, GameMakerChunkSPRT>(sprite));
                     }
                     
                     if (frame > sprite.Textures.Count - 1)
