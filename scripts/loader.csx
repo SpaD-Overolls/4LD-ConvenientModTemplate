@@ -141,6 +141,11 @@ class DataLibLoader : UMPLoader
 		return $"sfx{ModInfo.key}_{arg.Trim()}";
 	}
 	
+    public string mus(string arg)
+	{
+		return $"mus_{ModInfo.key}_{arg.Trim()}";
+	}
+    
 	public string voc(string arg)
 	{
 		return $"voc_{ModInfo.key}_{arg.Trim()}";
